@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  # 供 release.yml 通过 `uses: ./.github/workflows/ci.yml` 复用，
+  # 保证打 tag 时跑的是同一套 CI。
+  workflow_call:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  check:
+    # rstrt-sys 只支持 Linux + TensorRT 10.x；构建和链接都需要 TensorRT/CUDA，
+    # 因此只跑单一 Linux 任务，并把 TensorRT/CUDA 装好（见 composite action）。
+    name: Build, test & lint (Linux x86_64)
+    runs-on: ubuntu-24.04
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Install TensorRT 10.x and CUDA runtime
+        uses: ./.github/actions/install-tensorrt
+
+      - name: Cache cargo registry & build artifacts
+        uses: Swatinem/rust-cache@v2
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+      # 与 C 参考实现对齐的移植代码不强制清零 clippy 警告，仅作为提示
+      - name: Clippy
+        run: cargo clippy --locked --all-targets
+
+      - name: Build
+        run: cargo build --locked --all-targets --verbose
+
+      # GitHub 托管 runner 没有 GPU：依赖 GPU 的集成测试会自动跳过（见
+      # rstrt/tests/common/mod.rs），这里仍会编译并执行所有可运行的测试。
+      - name: Run tests
+        run: cargo test --locked --verbose
+
+      # 提前验证 crates.io 打包（元数据/文件列表/构建校验）。rstrt 依赖
+      # rstrt-sys 已发布到 crates.io 的对应版本，因此仅当该版本已发布时
+      # 才验证 rstrt 的打包。
+      - name: Check crates.io packaging
+        run: |
+          set -euo pipefail
+          cargo package --locked -p rstrt-sys
+          version="$(sed -n '/^\[workspace.package\]/,/^\[/p' Cargo.toml \
+            | grep -m1 '^version' | cut -d'"' -f2)"
+          code="$(curl -s -o /dev/null -w '%{http_code}' -A 'rstrt-ci-workflow' \
+            "https://crates.io/api/v1/crates/rstrt-sys/${version}" || true)"
+          if [ "$code" = "200" ]; then
+            cargo package --locked -p rstrt
+          else
+            echo "::notice::rstrt-sys ${version} 尚未发布到 crates.io，跳过 rstrt 打包校验"
+          fi

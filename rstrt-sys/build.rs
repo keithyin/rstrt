@@ -12,7 +12,8 @@ fn require_file(path: &Path, what: &str, hint: &str) {
 }
 
 fn require_library(dir: &Path, name: &str, hint: &str) {
-    let found = dir.join(format!("lib{name}.so")).is_file() || dir.join(format!("lib{name}.a")).is_file();
+    let found =
+        dir.join(format!("lib{name}.so")).is_file() || dir.join(format!("lib{name}.a")).is_file();
     if !found {
         panic!("lib{name}.so not found in {} ({hint})", dir.display());
     }
@@ -22,7 +23,11 @@ fn require_library(dir: &Path, name: &str, hint: &str) {
 fn parse_trt_version(header: &Path) -> (u32, u32, u32) {
     let text = std::fs::read_to_string(header)
         .unwrap_or_else(|e| panic!("failed to read {}: {e}", header.display()));
-    let keys = ["NV_TENSORRT_MAJOR", "NV_TENSORRT_MINOR", "NV_TENSORRT_PATCH"];
+    let keys = [
+        "NV_TENSORRT_MAJOR",
+        "NV_TENSORRT_MINOR",
+        "NV_TENSORRT_PATCH",
+    ];
     let mut parts = [0u32; 3];
     let mut found = [false; 3];
     for line in text.lines() {
@@ -40,7 +45,10 @@ fn parse_trt_version(header: &Path) -> (u32, u32, u32) {
         }
     }
     if !found.iter().all(|&f| f) {
-        panic!("NV_TENSORRT_MAJOR/MINOR/PATCH not found in {}", header.display());
+        panic!(
+            "NV_TENSORRT_MAJOR/MINOR/PATCH not found in {}",
+            header.display()
+        );
     }
     (parts[0], parts[1], parts[2])
 }
@@ -119,7 +127,11 @@ fn main() {
         "set CUDA_ROOT or CUDA_HOME",
     );
     require_library(&trt_lib, "nvinfer", "set TENSORRT_ROOT or TENSORRT_LIB_DIR");
-    require_library(&cuda_lib, "cudart", "set CUDA_ROOT, CUDA_HOME or CUDA_LIB_DIR");
+    require_library(
+        &cuda_lib,
+        "cudart",
+        "set CUDA_ROOT, CUDA_HOME or CUDA_LIB_DIR",
+    );
 
     println!("cargo:rustc-link-search=native={}", trt_lib.display());
     println!("cargo:rustc-link-search=native={}", cuda_lib.display());

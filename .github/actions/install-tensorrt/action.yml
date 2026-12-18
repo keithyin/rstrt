@@ -1,0 +1,44 @@
+name: Install TensorRT and CUDA
+description: >-
+  Install the pinned TensorRT 10.x runtime/headers and CUDA runtime headers/libs
+  that rstrt-sys' build.rs needs to compile and link the C++ wrapper.
+
+inputs:
+  tensorrt-version:
+    description: Exact apt package version of the TensorRT 10.x packages
+    required: false
+    default: "10.9.0.34-1+cuda12.8"
+
+runs:
+  using: composite
+  steps:
+    - name: Install CUDA runtime dev files and TensorRT 10.x
+      shell: bash
+      run: |
+        set -euo pipefail
+        sudo apt-get update
+        curl -fsSL -o /tmp/cuda-keyring.deb \
+          https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2404/x86_64/cuda-keyring_1.1-1_all.deb
+        sudo dpkg -i /tmp/cuda-keyring.deb
+        sudo apt-get update
+        sudo apt-get install -y --no-install-recommends \
+          cuda-cudart-12-8 \
+          cuda-cudart-dev-12-8 \
+          "libnvinfer10=${{ inputs.tensorrt-version }}" \
+          "libnvinfer-headers-dev=${{ inputs.tensorrt-version }}"
+
+        # libnvinfer10 ships libnvinfer.so.10; the unversioned linker symlink is
+        # in libnvinfer-dev, which also drags in multi-GB static libraries we
+        # do not need (rstrt-sys links dynamically).
+        sudo ln -sf /usr/lib/x86_64-linux-gnu/libnvinfer.so.10 \
+          /usr/lib/x86_64-linux-gnu/libnvinfer.so
+
+        cuda_root=/usr/local/cuda
+        if [ -d /usr/local/cuda-12.8 ]; then
+          cuda_root=/usr/local/cuda-12.8
+        fi
+        echo "${cuda_root}/lib64" | sudo tee /etc/ld.so.conf.d/rstrt-cuda.conf >/dev/null
+        sudo ldconfig
+
+        echo "CUDA_ROOT=${cuda_root}" >> "$GITHUB_ENV"
+        echo "TENSORRT_ROOT=/usr" >> "$GITHUB_ENV"

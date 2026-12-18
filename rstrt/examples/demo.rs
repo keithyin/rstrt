@@ -96,9 +96,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .map(|h| h.join().expect("worker thread panicked"))
         .collect::<Result<Vec<_>, _>>()?;
 
-    let consistent = outputs
-        .iter()
-        .all(|p| (p[1] - outputs[0][1]).abs() < 1e-4);
+    let consistent = outputs.iter().all(|p| (p[1] - outputs[0][1]).abs() < 1e-4);
     println!(
         "multi-thread ({n} threads): {:.2?}  probs[1]={}  consistent={}",
         t0.elapsed(),

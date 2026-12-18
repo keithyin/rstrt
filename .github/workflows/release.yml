@@ -1,0 +1,135 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  # 失败后不需要删 tag 重打：到 Actions 页面选中该 tag 手动重跑即可。
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# 同一 tag 的发布串行执行，不互相取消，避免并发写 crates.io / Release。
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  # 直接复用 ci.yml，tag 发布前必须先通过同一套构建/测试/lint。
+  ci:
+    name: CI
+    uses: ./.github/workflows/ci.yml
+
+  verify:
+    name: Verify tag matches workspace version
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Must be triggered on a version tag
+        run: |
+          case "$GITHUB_REF" in
+            refs/tags/v*) ;;
+            *)
+              echo "::error::请在 Actions 页面选择 v* tag 作为 ref 运行（当前为 $GITHUB_REF）"
+              exit 1
+              ;;
+          esac
+
+      - name: Tag must match workspace version
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          version="$(sed -n '/^\[workspace.package\]/,/^\[/p' Cargo.toml \
+            | grep -m1 '^version' | cut -d'"' -f2)"
+          echo "tag=$tag version=$version"
+          if [ "$tag" != "$version" ]; then
+            echo "::error::tag ${GITHUB_REF_NAME} does not match workspace version ${version}"
+            exit 1
+          fi
+
+  crates-io:
+    name: Publish to crates.io
+    needs: [ci, verify]
+    runs-on: ubuntu-24.04
+    environment: crates-io
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      # cargo publish 默认会对打包后的 crate 做构建校验，rstrt-sys 的
+      # build.rs 需要 TensorRT/CUDA 头文件与库。
+      - name: Install TensorRT 10.x and CUDA runtime
+        uses: ./.github/actions/install-tensorrt
+
+      - name: Cache cargo registry & build artifacts
+        uses: Swatinem/rust-cache@v2
+
+      # 按依赖顺序发布：rstrt-sys 必须先上线并同步到 crates.io 索引，
+      # rstrt 才能解析到对应版本。重复运行幂等：已发布的版本跳过。
+      - name: Publish rstrt-sys then rstrt
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+
+          is_published() {
+            curl -sf -A 'rstrt-release-workflow' \
+              "https://crates.io/api/v1/crates/$1/$2" 2>/dev/null \
+              | grep -q '"yanked":false'
+          }
+
+          publish_crate() {
+            local crate="$1"
+            if is_published "$crate" "$version"; then
+              echo "::notice::${crate} ${version} 已发布过，跳过 cargo publish"
+              return 0
+            fi
+            echo "==> publishing ${crate} ${version}"
+            # 不带 --locked：打包时会把路径依赖改写成 registry 版本，
+            # 锁文件可能需要随之更新（CI 阶段已用 --locked 校验过依赖）。
+            cargo publish -p "$crate"
+          }
+
+          publish_crate rstrt-sys
+
+          if ! is_published rstrt-sys "$version"; then
+            echo "==> waiting for rstrt-sys ${version} to sync to crates.io ..."
+            for i in $(seq 1 40); do
+              if is_published rstrt-sys "$version"; then
+                echo "    rstrt-sys is live (after ~$((i * 15))s)"
+                break
+              fi
+              if [ "$i" -eq 40 ]; then
+                echo "::error::rstrt-sys did not appear in crates.io after 10m; re-run this job to finish"
+                exit 1
+              fi
+              sleep 15
+            done
+          fi
+
+          publish_crate rstrt
+
+  release:
+    name: Publish GitHub Release
+    needs: crates-io
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Create or update GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          # 显式指定 tag，重跑时会更新已有 Release 而不是新建
+          tag_name: ${{ github.ref_name }}
+          generate_release_notes: true
