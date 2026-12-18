@@ -40,8 +40,8 @@ unsafe extern "C" {
     ///
     /// # Safety
     ///
-    /// `engine_path` must point to a valid, NUL-terminated UTF-8 C string for
-    /// the duration of the call.
+    /// `engine_path` must point to a valid, NUL-terminated C string for the
+    /// duration of the call.
     pub fn trt_infer_create(engine_path: *const c_char) -> *mut TrtInfer;
 
     /// Free a handle returned by [`trt_infer_create`] along with all of its
@@ -103,10 +103,9 @@ unsafe extern "C" {
     /// # Safety
     ///
     /// `name` must be a valid NUL-terminated C string; `dims` must be valid
-    /// for reads of `ndims` `i64` values, `ndims` must be > 0 and is capped
-    /// at TensorRT's `Dims::MAX_DIMS` (8) — larger ranks are rejected by the
-    /// C layer, not UB. Allocating a tensor twice is likewise rejected, not
-    /// UB.
+    /// for reads of `ndims` `i64` values. `ndims` must be in
+    /// `1..=TensorRT's Dims::MAX_DIMS (8)`; out-of-range ranks and allocating
+    /// a tensor twice are rejected by the C layer with an error, not UB.
     pub fn trt_infer_alloc(
         handle: *mut TrtInfer,
         name: *const c_char,

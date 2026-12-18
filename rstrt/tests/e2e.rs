@@ -1,5 +1,5 @@
-//! End-to-end validation: replicate the C++ reference input (`cpp_code/main.cpp`)
-//! and check the `probs` output matches the recorded baseline.
+//! End-to-end validation: feed a deterministic feature pattern through the
+//! sample engine and check the `probs` output matches the recorded baseline.
 //!
 //! Skips (passes) when the sample engine is unavailable; see `common/mod.rs`.
 
@@ -9,7 +9,8 @@ const B: usize = 128;
 const T: usize = 200;
 const F: usize = 61;
 
-/// Same deterministic input as cpp_code/ref_main.cpp.
+/// Same deterministic feature pattern as `examples/bench.rs` and
+/// `examples/demo.rs`.
 fn ref_feature() -> Vec<f32> {
     let n = B * T * F;
     (0..n)

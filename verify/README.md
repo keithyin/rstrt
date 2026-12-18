@@ -37,10 +37,10 @@ python3 verify/groundtruth.py \
 
 Defaults match the seed/ONNX/output/case-count arguments (`--seed 20251218`,
 `--cases 12800`, `--jobs 1`, `--ort-threads 0`); `--cases > 8` adds seeded
-random cases. `--jobs > 1` generates extra cases (ids `>= 8`, each with an
-independent derived RNG seed) in `spawn` worker processes, writing shards that
-are concatenated in case-id order; the output is bitwise identical to the
-serial path (verified by sha256 on a 12-case run). Output goes to
+random cases. `--jobs > 1` with `--cases > 8` generates extra cases (ids `>= 8`,
+each with an independent derived RNG seed) in `spawn` worker processes, writing
+shards that are concatenated in case-id order; the output is bitwise identical
+to the serial path (verified by sha256 on a 12-case run). Output goes to
 `/data1/ccs_data/rstrt-verify/` (outside the repo; 12800 cases is ~83.9 GB,
 8 cases ~51 MB). The full 12800-case run with `--jobs 16 --ort-threads 16`
 took 1750 s on a 256-core host; single-process ORT with default threads is
@@ -81,7 +81,8 @@ cargo test -p rstrt-verify
 ```
 
 The unit tests cover dataset parsing/validation (bad magic, truncation, wrong
-dimensions, invalid lengths/values), comparison rules (confidence tolerance,
+dimensions, invalid lengths, preserved non-finite/negative values), comparison
+rules (confidence tolerance,
 high-margin class mismatch, near-tie exemption, margin aggregation, NaN/Inf,
 invalid class, boundary `margin == margin_eps`), cross-thread comparison, CLI
 parsing, and the runner's shape validation / `Send` bound.
@@ -98,9 +99,9 @@ the workspace plan and `/data1/ccs_data/rstrt-verify/dataset.bin`; `--threads` d
 `--repeats` to 1, and `--threads` is capped at 8. Every thread creates its own
 `Runner` (`TrtInfer`) and runs
 **all** cases for every repeat. Runners are created serially on the main thread
-before workers are spawned; workers synchronize on a `Barrier` before
-inference. Thread 0's first-repeat output is the baseline for cross-thread
-comparison.
+before workers are spawned; workers wait on a start gate (so a failed spawn
+wakes them instead of deadlocking) and then a `Barrier` before inference.
+Thread 0's first-repeat output is the baseline for cross-thread comparison.
 
 Verdict rules per position `(b,t)`:
 

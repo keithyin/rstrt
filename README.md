@@ -28,9 +28,9 @@ distro paths; override with env vars if your install differs:
 
 | env var | default |
 | --- | --- |
-| `TENSORRT_ROOT` | `/usr` — probed as `<root>/include[/lib]/x86_64-linux-gnu`, then flat `<root>/include` / `<root>/lib64` / `<root>/lib` (pip wheels and tarballs) |
+| `TENSORRT_ROOT` | `/usr` — headers probed at `<root>/include/{arch}-linux-gnu`, `<root>/include/{arch}`, then `<root>/include`; libs at `<root>/lib/{arch}-linux-gnu`, `<root>/lib/{arch}`, `<root>/lib64`, then `<root>/lib` (pip wheels and tarballs) |
 | `TENSORRT_INCLUDE_DIR` / `TENSORRT_LIB_DIR` | direct overrides, win over `TENSORRT_ROOT` |
-| `CUDA_ROOT` / `CUDA_HOME` | `/usr/local/cuda` (probed as `<root>/lib64` then `<root>/lib`) |
+| `CUDA_ROOT` / `CUDA_HOME` | `/usr/local/cuda` (`CUDA_ROOT` wins; libs probed at `<root>/lib64` then `<root>/lib`) |
 | `CUDA_LIB_DIR` | direct override for the CUDA library directory |
 
 TensorRT 10.x pip wheels ship only libraries (no headers); one way to assemble
@@ -108,15 +108,19 @@ Notes:
 ## Examples & tests
 
 ```bash
+# minimal single- and multi-thread inference demo (one TrtInfer per thread)
+cargo run -p rstrt --example demo
+cargo run -p rstrt --example demo 4
+
 # multi-stream sanity check: N threads, each owning a TrtInfer
 cargo run -p rstrt --example bench 4
 
-# end-to-end: replicate the C++ reference input and check `probs` against the
-# recorded baseline
+# end-to-end: feed the deterministic feature pattern and check `probs` against
+# the recorded baseline
 cargo test -p rstrt
 ```
 
-Tests and the bench example locate the sample engine at
+Tests and the `demo` / `bench` examples locate the sample engine at
 `2025Q1-stage2-selfattn-2o-onnx/model.fp16.plan` relative to the repo, or via
 the `RSTRT_PLAN` env var. Tests that need it skip gracefully when it is
 absent — the engine directory lives outside both crates' package directories,
