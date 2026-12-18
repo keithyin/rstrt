@@ -33,7 +33,9 @@ distro paths; override with env vars if your install differs:
 | `CUDA_ROOT` / `CUDA_HOME` | `/usr/local/cuda` (`CUDA_ROOT` wins; libs probed at `<root>/lib64` then `<root>/lib`) |
 | `CUDA_LIB_DIR` | direct override for the CUDA library directory |
 
-TensorRT 10.x pip wheels ship only libraries (no headers); one way to assemble
+`rstrt-sys` requires **TensorRT 10.x** (the C++ wrapper uses the v3 enqueue /
+tensor-address API); `build.rs` checks `NV_TENSORRT_MAJOR` and fails with a
+clear error on other majors. TensorRT 10.x pip wheels ship only libraries (no headers); one way to assemble
 a `TENSORRT_ROOT` is to point `lib/` at the wheel's `tensorrt_libs/` directory
 and copy the matching headers from the
 [NVIDIA/TensorRT](https://github.com/NVIDIA/TensorRT) release branch. Engines

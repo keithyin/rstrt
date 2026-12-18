@@ -3,6 +3,10 @@
 #include <NvInfer.h>
 #include <cuda_runtime_api.h>
 
+#if !defined(NV_TENSORRT_MAJOR) || NV_TENSORRT_MAJOR != 10
+#error "rstrt-sys requires TensorRT 10.x headers"
+#endif
+
 #include <algorithm>
 #include <cstdarg>
 #include <cstdint>

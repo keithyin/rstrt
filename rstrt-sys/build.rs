@@ -18,6 +18,33 @@ fn require_library(dir: &Path, name: &str, hint: &str) {
     }
 }
 
+// Reads NV_TENSORRT_{MAJOR,MINOR,PATCH} from NvInferVersion.h.
+fn parse_trt_version(header: &Path) -> (u32, u32, u32) {
+    let text = std::fs::read_to_string(header)
+        .unwrap_or_else(|e| panic!("failed to read {}: {e}", header.display()));
+    let keys = ["NV_TENSORRT_MAJOR", "NV_TENSORRT_MINOR", "NV_TENSORRT_PATCH"];
+    let mut parts = [0u32; 3];
+    let mut found = [false; 3];
+    for line in text.lines() {
+        let mut tokens = line.split_whitespace();
+        if tokens.next() != Some("#define") {
+            continue;
+        }
+        let Some(name) = tokens.next() else { continue };
+        if let Some(i) = keys.iter().position(|k| *k == name) {
+            parts[i] = tokens
+                .next()
+                .and_then(|v| v.parse().ok())
+                .unwrap_or_else(|| panic!("malformed {name} in {}", header.display()));
+            found[i] = true;
+        }
+    }
+    if !found.iter().all(|&f| f) {
+        panic!("NV_TENSORRT_MAJOR/MINOR/PATCH not found in {}", header.display());
+    }
+    (parts[0], parts[1], parts[2])
+}
+
 fn main() {
     println!("cargo:rerun-if-env-changed=TENSORRT_ROOT");
     println!("cargo:rerun-if-env-changed=TENSORRT_INCLUDE_DIR");
@@ -68,6 +95,24 @@ fn main() {
         "TensorRT header NvInfer.h",
         "set TENSORRT_ROOT or TENSORRT_INCLUDE_DIR",
     );
+    // The wrapper uses the TensorRT 10 C++ API (v3 enqueue, tensor-address
+    // bindings, getNbIOTensors); fail fast with a clear message otherwise.
+    const REQUIRED_TRT_MAJOR: u32 = 10;
+    let version_h = trt_include.join("NvInferVersion.h");
+    require_file(
+        &version_h,
+        "TensorRT header NvInferVersion.h",
+        "set TENSORRT_ROOT or TENSORRT_INCLUDE_DIR",
+    );
+    let (major, minor, patch) = parse_trt_version(&version_h);
+    if major != REQUIRED_TRT_MAJOR {
+        panic!(
+            "TensorRT {major}.{minor}.{patch} found at {}; rstrt-sys requires TensorRT \
+             {REQUIRED_TRT_MAJOR}.x (set TENSORRT_ROOT or TENSORRT_INCLUDE_DIR to a \
+             {REQUIRED_TRT_MAJOR}.x install)",
+            trt_include.display()
+        );
+    }
     require_file(
         &cuda_root.join("include").join("cuda_runtime_api.h"),
         "CUDA header cuda_runtime_api.h",
