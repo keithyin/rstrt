@@ -2,6 +2,7 @@
 members = [
     "rstrt",
     "rstrt-sys",
+    "verify/rstrt-verify",
 ]
 resolver = "3"
 

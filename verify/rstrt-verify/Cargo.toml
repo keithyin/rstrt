@@ -1,0 +1,9 @@
+[package]
+name = "rstrt-verify"
+version = "0.1.0"
+edition = "2024"
+description = "ONNX Runtime vs rstrt/TensorRT consistency verifier"
+publish = false
+
+[dependencies]
+rstrt = { path = "../../rstrt" }
