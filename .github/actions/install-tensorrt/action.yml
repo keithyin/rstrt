@@ -24,6 +24,7 @@ runs:
         sudo apt-get install -y --no-install-recommends \
           cuda-cudart-12-8 \
           cuda-cudart-dev-12-8 \
+          cuda-crt-12-8 \
           "libnvinfer10=${{ inputs.tensorrt-version }}" \
           "libnvinfer-headers-dev=${{ inputs.tensorrt-version }}"
 
