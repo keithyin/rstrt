@@ -18,6 +18,14 @@
 //! every output buffer and therefore takes `&mut self` — cannot run while
 //! any view is alive. The pinned buffers are reused across `infer()` calls;
 //! re-take a view after each call to observe the new batch's data.
+//!
+//! # Platform support
+//!
+//! Linux only (x86_64 and aarch64); other targets fail to compile via
+//! [`rstrt_sys`]'s build script and the guard below.
+
+#[cfg(not(target_os = "linux"))]
+compile_error!("rstrt only supports Linux targets");
 
 use std::collections::HashMap;
 use std::ffi::{CStr, CString, c_int, c_void};

@@ -54,6 +54,17 @@ fn parse_trt_version(header: &Path) -> (u32, u32, u32) {
 }
 
 fn main() {
+    // Only Linux is supported: the C wrapper links Linux shared objects and
+    // the TensorRT/CUDA layouts probed below are Linux-specific. Fail before
+    // the header/library checks so non-Linux builds get an accurate message.
+    let target_os = env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
+    if target_os != "linux" {
+        panic!(
+            "rstrt only supports Linux targets (got \"{target_os}\"); \
+             TensorRT and CUDA are linked via Linux library layouts"
+        );
+    }
+
     println!("cargo:rerun-if-env-changed=TENSORRT_ROOT");
     println!("cargo:rerun-if-env-changed=TENSORRT_INCLUDE_DIR");
     println!("cargo:rerun-if-env-changed=TENSORRT_LIB_DIR");

@@ -11,6 +11,14 @@
 //! and concurrently calling any two functions on the same handle is undefined
 //! behavior even if the calls "look" read-only. Distinct handles are
 //! independent.
+//!
+//! # Platform support
+//!
+//! Linux only (x86_64 and aarch64). The build script and the guard below
+//! reject other targets at compile time.
+
+#[cfg(not(target_os = "linux"))]
+compile_error!("rstrt-sys only supports Linux targets");
 
 use std::ffi::{c_char, c_int, c_void};
 

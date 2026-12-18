@@ -6,6 +6,9 @@ description = "A safe, ergonomic Rust wrapper over NVIDIA TensorRT"
 license = "MIT"
 repository = "https://github.com/keithyin/rstrt"
 
+[package.metadata.docs.rs]
+targets = ["x86_64-unknown-linux-gnu"]
+
 [dependencies]
 rstrt-sys = { path = "../rstrt-sys", version = "0.3.0" }
 ndarray = "0.16"

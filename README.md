@@ -1,5 +1,10 @@
 # rstrt
 
+> **Platform support: Linux only** (x86_64 and aarch64), with Rust 1.85+ (edition 2024).
+> Other targets are rejected at compile time by `rstrt-sys`'s `build.rs` and by a
+> `compile_error!` guard in both crates; `docs.rs` metadata is pinned to
+> `x86_64-unknown-linux-gnu`.
+
 A safe, ergonomic Rust wrapper over NVIDIA TensorRT. A single `TrtInfer` owns
 one TensorRT execution context, one CUDA stream, and a pinned/device buffer per
 I/O tensor. It is `Send` but not `Sync`: the C handle is not thread-safe, so
