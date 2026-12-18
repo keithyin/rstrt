@@ -1,8 +1,21 @@
 use std::env;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 fn first_existing(candidates: &[PathBuf]) -> Option<PathBuf> {
     candidates.iter().find(|p| p.is_dir()).cloned()
+}
+
+fn require_file(path: &Path, what: &str, hint: &str) {
+    if !path.is_file() {
+        panic!("{what} not found at {} ({hint})", path.display());
+    }
+}
+
+fn require_library(dir: &Path, name: &str, hint: &str) {
+    let found = dir.join(format!("lib{name}.so")).is_file() || dir.join(format!("lib{name}.a")).is_file();
+    if !found {
+        panic!("lib{name}.so not found in {} ({hint})", dir.display());
+    }
 }
 
 fn main() {
@@ -49,6 +62,19 @@ fn main() {
         Err(_) => first_existing(&[cuda_root.join("lib64"), cuda_root.join("lib")])
             .unwrap_or_else(|| cuda_root.join("lib64")),
     };
+
+    require_file(
+        &trt_include.join("NvInfer.h"),
+        "TensorRT header NvInfer.h",
+        "set TENSORRT_ROOT or TENSORRT_INCLUDE_DIR",
+    );
+    require_file(
+        &cuda_root.join("include").join("cuda_runtime_api.h"),
+        "CUDA header cuda_runtime_api.h",
+        "set CUDA_ROOT or CUDA_HOME",
+    );
+    require_library(&trt_lib, "nvinfer", "set TENSORRT_ROOT or TENSORRT_LIB_DIR");
+    require_library(&cuda_lib, "cudart", "set CUDA_ROOT, CUDA_HOME or CUDA_LIB_DIR");
 
     println!("cargo:rustc-link-search=native={}", trt_lib.display());
     println!("cargo:rustc-link-search=native={}", cuda_lib.display());
